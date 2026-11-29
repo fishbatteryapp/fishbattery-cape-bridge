@@ -4,10 +4,6 @@ plugins {
 }
 
 import groovy.json.JsonSlurper
-<<<<<<< HEAD
-import groovy.xml.XmlSlurper
-=======
->>>>>>> origin/main
 
 version = project.mod_version
 group = project.maven_group
@@ -61,31 +57,6 @@ final String resolvedQuiltLoader = targetLoader == 'quilt'
     ? resolveQuiltLoaderVersion(targetMc, target.quiltLoader)
     : String.valueOf(target.quiltLoader ?: '')
 
-<<<<<<< HEAD
-String resolveYarnMappingsVersion(String mc) {
-    try {
-        def xml = new XmlSlurper().parse(new URL("https://maven.fabricmc.net/net/fabricmc/yarn/maven-metadata.xml"))
-        def versions = (xml?.versioning?.versions?.version ?: [])
-            .collect { String.valueOf(it.text()) }
-            .findAll { it.startsWith("${mc}+build.") }
-        if (!versions.isEmpty()) {
-            versions.sort { a, b ->
-                Integer ai = Integer.parseInt(a.substring(a.indexOf('+build.') + 7))
-                Integer bi = Integer.parseInt(b.substring(b.indexOf('+build.') + 7))
-                ai <=> bi
-            }
-            return versions.last()
-        }
-    } catch (Throwable ignored) {
-    }
-    // Fall back to a common convention if metadata lookup fails.
-    return "${mc}+build.1"
-}
-
-final String resolvedYarnMappings = resolveYarnMappingsVersion(targetMc)
-
-=======
->>>>>>> origin/main
 loom {
     if (supportsSplitSources) {
         splitEnvironmentSourceSets()
@@ -103,11 +74,7 @@ loom {
 
 dependencies {
     minecraft "com.mojang:minecraft:${targetMc}"
-<<<<<<< HEAD
-    mappings "net.fabricmc:yarn:${resolvedYarnMappings}:v2"
-=======
     mappings loom.officialMojangMappings()
->>>>>>> origin/main
     compileOnly "net.fabricmc:sponge-mixin:0.16.5+mixin.0.8.7"
 
     if (targetLoader == 'fabric') {
