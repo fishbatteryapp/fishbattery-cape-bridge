@@ -26,3 +26,18 @@ GitHub Actions workflow: `.github/workflows/release.yml`
 ## Notes
 - Source currently uses modern client skin APIs from the existing bridge implementation.
 - If specific older targets fail due upstream mapping/runtime API differences, pin/add compatibility source in future commits.
+
+## Shared capes
+Other Fishbattery players' launcher capes are shown in-game (on by default; players can turn
+sharing of their own cape off in the launcher).
+
+- The launcher passes the API base as `-Dfishbattery.capeApi.base=https://api.fishbattery.app`.
+  Without it the mod only shows your own cape, exactly as before.
+- Players in the tab list are looked up in batches of up to 100 via the public
+  `GET /v1/capes/players?uuids=...` endpoint, on a background thread. Answers are cached
+  (10 minutes for a cape, 5 minutes for "no cape", 1 minute after an error) and nothing blocks a
+  frame: a player shows their normal cape until the lookup finishes.
+- Only Mojang (version 4) UUIDs are looked up, so offline-mode players and NPCs cost nothing.
+- Cape images must be HTTPS (plain HTTP is allowed only for `localhost`), at most 1 MB, and are
+  downloaded once per cape, not once per player.
+- `-Dfishbattery.sharedCapes.enabled=false` turns other players' capes off.

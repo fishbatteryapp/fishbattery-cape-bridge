@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(targets = "net.minecraft.client.multiplayer.PlayerInfo")
 abstract class PlayerInfoSkinMixin {
   private void fishbattery$tryReplace(CallbackInfoReturnable<Object> cir) {
-    final Object capeTexture = LauncherCapeRuntime.tryGetCapeTextureForLocalPlayer(this);
+    final Object capeTexture = LauncherCapeRuntime.tryGetCapeTexture(this);
     if (capeTexture == null) return;
     final Object currentSkin = cir.getReturnValue();
     if (currentSkin == null) return;
