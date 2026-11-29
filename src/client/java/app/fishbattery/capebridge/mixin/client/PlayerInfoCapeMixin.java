@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class PlayerInfoCapeMixin {
   @Inject(method = "getCapeTexture", at = @At("HEAD"), cancellable = true, require = 0)
   private void fishbattery$replaceCapeTexture(CallbackInfoReturnable<Object> cir) {
-    Object texture = LauncherCapeRuntime.tryGetCapeTextureForLocalPlayer(this);
+    Object texture = LauncherCapeRuntime.tryGetCapeTexture(this);
     if (texture != null) cir.setReturnValue(texture);
   }
 }

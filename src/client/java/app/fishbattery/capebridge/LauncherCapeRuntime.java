@@ -20,7 +20,9 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -42,10 +44,18 @@ public final class LauncherCapeRuntime {
 
   private LauncherCapeRuntime() {}
 
-  public static Object tryGetCapeTextureForLocalPlayer(Object playerInfoLike) {
+  /**
+   * Cape texture for a player-list entry: the launcher-selected cape for the local player, and the
+   * cape another Fishbattery player chose (looked up via {@link SharedCapes}) for everyone else.
+   */
+  public static Object tryGetCapeTexture(Object playerInfoLike) {
     try {
-      if (!isLocalPlayerProfile(playerInfoLike)) return null;
-      return reloadCapeTextureFromSystemProperties();
+      final UUID localUuid = getConfiguredLocalPlayerUuid();
+      final UUID profileUuid = localUuid == null ? null : profileUuidOf(playerInfoLike);
+      if (localUuid == null || profileUuid == null || localUuid.equals(profileUuid)) {
+        return reloadCapeTextureFromSystemProperties();
+      }
+      return SharedCapes.textureFor(profileUuid);
     } catch (Throwable t) {
       System.err.println("[fishbattery_cape_bridge] Failed to load launcher cape: " + t.getMessage());
       return null;
@@ -254,12 +264,47 @@ public final class LauncherCapeRuntime {
     return textureId;
   }
 
-  private static boolean isLocalPlayerProfile(Object playerInfoLike) {
-    final UUID localUuid = getConfiguredLocalPlayerUuid();
-    if (localUuid == null) return true;
-    final UUID profileUuid = extractUuid(playerInfoLike, new IdentityHashMap<>(), 0);
-    if (profileUuid == null) return true;
-    return localUuid.equals(profileUuid);
+  // PlayerInfo objects live as long as the player is in the tab list; finding the UUID walks the
+  // object reflectively, so remember it per entry instead of repeating that every frame.
+  private static final Map<Object, Optional<UUID>> PROFILE_UUIDS = Collections.synchronizedMap(new WeakHashMap<>());
+
+  private static UUID profileUuidOf(Object playerInfoLike) {
+    if (playerInfoLike == null) return null;
+    final Optional<UUID> cached = PROFILE_UUIDS.get(playerInfoLike);
+    if (cached != null) return cached.orElse(null);
+    final UUID uuid = extractUuid(playerInfoLike, new IdentityHashMap<>(), 0);
+    PROFILE_UUIDS.put(playerInfoLike, Optional.ofNullable(uuid));
+    return uuid;
+  }
+
+  /**
+   * Uploads a decoded image as a dynamic texture under {@code fishbattery:<path>}. Must run on the
+   * render thread. Returns the texture id, or null (and closes the image) if registration failed.
+   */
+  static Object registerDynamicTexture(NativeImage image, String path) {
+    if (image == null) return null;
+    try {
+      final Minecraft mc = Minecraft.getInstance();
+      final Object textureManager = mc == null ? null : mc.getTextureManager();
+      final Object dynamicTexture = textureManager == null ? null : newDynamicTexture(image);
+      if (dynamicTexture != null) {
+        final Class<?> identifierType = findIdentifierParameterType(textureManager, dynamicTexture);
+        final Object textureId = identifierType == null ? null : newIdentifier(identifierType, "fishbattery", path);
+        if (textureId != null && registerTexture(textureManager, textureId, dynamicTexture)) return textureId;
+      }
+    } catch (Throwable ignored) {}
+    try {
+      image.close();
+    } catch (Throwable ignored) {}
+    return null;
+  }
+
+  static NativeImage decodeImage(byte[] bytes) {
+    try {
+      return readNativeImage(new java.io.ByteArrayInputStream(bytes));
+    } catch (IOException e) {
+      return null;
+    }
   }
 
   private static NativeImage readNativeImage(InputStream input) throws IOException {
@@ -418,9 +463,19 @@ public final class LauncherCapeRuntime {
     return null;
   }
 
+  private static final Map<Object, Object> CLIENT_ASSETS = new java.util.concurrent.ConcurrentHashMap<>();
+
   private static Object createClientAssetTexture(Object textureId) {
     if (textureId == null) return null;
     if (cachedTextureId == textureId && cachedCapeTexture != null) return cachedCapeTexture;
+    final Object known = CLIENT_ASSETS.get(textureId);
+    if (known != null) return known;
+    final Object created = buildClientAssetTexture(textureId);
+    if (created != null && CLIENT_ASSETS.size() < 256) CLIENT_ASSETS.put(textureId, created);
+    return created;
+  }
+
+  private static Object buildClientAssetTexture(Object textureId) {
     try {
       final Class<?> resourceTextureClass = Class.forName("net.minecraft.core.ClientAsset$ResourceTexture");
       for (Constructor<?> c : resourceTextureClass.getDeclaredConstructors()) {
