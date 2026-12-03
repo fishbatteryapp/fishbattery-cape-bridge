@@ -56,20 +56,81 @@ jobs:
           chmod +x ./gradlew
           ./gradlew clean build -Ptarget=${{ matrix.target }} -Ploader=${{ matrix.loader }}
 
-      - name: Resolve mod version
-        id: modver
+      - name: Upload jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: jar-${{ matrix.mc }}-${{ matrix.loader }}
+          path: build/libs/fishbattery-cape-bridge-*-${{ matrix.mc }}-${{ matrix.loader }}.jar
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload sources jar
+        if: matrix.target == 'mc12111' && matrix.loader == 'fabric'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sources
+          path: build/libs/fishbattery-cape-bridge-*-sources.jar
+          if-no-files-found: error
+          retention-days: 7
+
+  # One release (vX.Y.Z) holding every jar, marked as the latest release. The launcher reads
+  # releases/latest and picks the jar for the instance's Minecraft version and loader, so all
+  # jars must be in a single release. Targets that failed to build are listed in the notes.
+  publish:
+    needs: [prepare-matrix, build]
+    if: ${{ !cancelled() && needs.prepare-matrix.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download jars
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Check jars and write release notes
+        id: notes
+        shell: bash
         run: |
           MOD_VERSION="$(grep '^mod_version=' gradle.properties | cut -d'=' -f2)"
           echo "mod_version=${MOD_VERSION}" >> "$GITHUB_OUTPUT"
-          echo "tag=v${{ matrix.mc }}-${MOD_VERSION}-${{ matrix.loader }}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${MOD_VERSION}" >> "$GITHUB_OUTPUT"
+          python3 - "$MOD_VERSION" <<'PY'
+          import json, sys
+          from pathlib import Path
+          version = sys.argv[1]
+          targets = json.loads(Path("config/release-matrix.json").read_text(encoding="utf-8"))
+          built, missing, launcher_missing = [], [], []
+          for t in targets:
+            mc = str(t["minecraft"])
+            for loader in ("fabric", "quilt"):
+              jar = Path("dist") / f"fishbattery-cape-bridge-{version}-{mc}-{loader}.jar"
+              if jar.is_file():
+                built.append(jar.name)
+              else:
+                missing.append(f"{mc} {loader}")
+                # The launcher installs the bridge on Minecraft 1.20 and newer.
+                if mc.startswith(("1.20", "1.21")):
+                  launcher_missing.append(f"{mc} {loader}")
+          if launcher_missing:
+            sys.exit("Not publishing: jars the launcher needs failed to build: " + ", ".join(launcher_missing))
+          if not built:
+            sys.exit("No jars were built")
+          notes = [f"Fishbattery Cape Bridge {version}: {len(built)} jars (Fabric and Quilt)."]
+          if missing:
+            notes.append("")
+            notes.append("Not built this time: " + ", ".join(missing) + ".")
+          Path("release-notes.md").write_text("\n".join(notes) + "\n", encoding="utf-8")
+          print("\n".join(notes))
+          PY
 
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.modver.outputs.tag }}
-          name: ${{ steps.modver.outputs.tag }}
-          generate_release_notes: true
+          tag_name: ${{ steps.notes.outputs.tag }}
+          name: Fishbattery Cape Bridge ${{ steps.notes.outputs.mod_version }}
+          body_path: release-notes.md
+          make_latest: "true"
           overwrite_files: true
-          files: |
-            build/libs/fishbattery-cape-bridge-${{ steps.modver.outputs.mod_version }}-${{ matrix.mc }}-${{ matrix.loader }}.jar
-            build/libs/fishbattery-cape-bridge-${{ steps.modver.outputs.mod_version }}-sources.jar
+          files: dist/*.jar

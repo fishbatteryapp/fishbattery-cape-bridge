@@ -19,9 +19,13 @@ Standalone repo scaffold for the launcher cape bridge mod.
 
 ## Release automation
 GitHub Actions workflow: `.github/workflows/release.yml`
-- Manual dispatch supports release tag input.
+- Run it by hand (Actions → Release → Run workflow) after bumping `mod_version` in `gradle.properties`.
 - Builds every MC + loader target in `config/release-matrix.json`.
-- Uploads all jars to a GitHub Release.
+- Publishes **one** release, `v<mod_version>`, with every jar, and marks it as the latest release.
+  The launcher reads the latest release and picks the jar for the instance's Minecraft version and
+  loader, so all jars have to be in that one release.
+- It refuses to publish if a Minecraft 1.20+ jar failed to build (the launcher installs the bridge
+  on 1.20 and newer); older targets that fail are listed in the release notes.
 
 ## Notes
 - Source currently uses modern client skin APIs from the existing bridge implementation.
