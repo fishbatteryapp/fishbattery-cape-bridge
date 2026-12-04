@@ -33,7 +33,9 @@ jobs:
       matrix:
         include:
           # Newest and oldest supported versions, plus one per major API era.
-          - { target: mc262, loader: fabric, java: "25" }
+          - { target: mc263, loader: fabric, java: "25" }
+          - { target: mc263, loader: quilt, java: "25" }
+          - { target: mc261, loader: fabric, java: "25" }
           - { target: mc12111, loader: fabric, java: "21" }
           - { target: mc12111, loader: quilt, java: "21" }
           - { target: mc1211, loader: fabric, java: "21" }
@@ -49,13 +51,6 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
-
-      - name: List Minecraft 26.x releases and Fabric loaders (temporary)
-        if: matrix.target == 'mc262'
-        run: |
-          curl -s https://piston-meta.mojang.com/mc/game/version_manifest_v2.json | python3 -c "import json,sys; d=json.load(sys.stdin); print('releases:', [v['id'] for v in d['versions'] if v['type']=='release'][:10])"
-          curl -s https://meta.fabricmc.net/v2/versions/loader | python3 -c "import json,sys; print('loaders:', [v['version'] for v in json.load(sys.stdin)][:5])"
-          curl -s https://maven.fabricmc.net/net/fabricmc/fabric-loom/maven-metadata.xml | grep -o '<version>1\.1[4-9][^<]*' | tail -8
 
       - name: Build ${{ matrix.target }} (${{ matrix.loader }})
         run: |

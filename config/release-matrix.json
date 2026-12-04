@@ -1,5 +1,9 @@
 [
+  { "id": "mc263", "minecraft": "26.3", "java": 25, "fabricLoader": "latest", "quiltLoader": "latest" },
   { "id": "mc262", "minecraft": "26.2", "java": 25, "fabricLoader": "latest", "quiltLoader": "latest" },
+  { "id": "mc2612", "minecraft": "26.1.2", "java": 25, "fabricLoader": "latest", "quiltLoader": "latest" },
+  { "id": "mc2611", "minecraft": "26.1.1", "java": 25, "fabricLoader": "latest", "quiltLoader": "latest" },
+  { "id": "mc261", "minecraft": "26.1", "java": 25, "fabricLoader": "latest", "quiltLoader": "latest" },
 
   { "id": "mc12111", "minecraft": "1.21.11", "java": 21, "fabricLoader": "0.16.10", "quiltLoader": "latest" },
   { "id": "mc12110", "minecraft": "1.21.10", "java": 21, "fabricLoader": "0.16.10", "quiltLoader": "latest" },

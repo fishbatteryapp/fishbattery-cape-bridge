@@ -1,8 +1,8 @@
 plugins {
     // Minecraft 1.x is obfuscated and needs the remapping plugin; 26.x ships unobfuscated and
     // uses plain fabric-loom. The right one is applied below, once the target is known.
-    id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT' apply false
-    id 'net.fabricmc.fabric-loom' version '1.14-SNAPSHOT' apply false
+    id 'net.fabricmc.fabric-loom-remap' version '1.19-SNAPSHOT' apply false
+    id 'net.fabricmc.fabric-loom' version '1.19-SNAPSHOT' apply false
     id 'maven-publish'
 }
 
@@ -10,10 +10,6 @@ import groovy.json.JsonSlurper
 
 version = project.mod_version
 group = project.maven_group
-
-base {
-    archivesName = "fishbattery-cape-bridge"
-}
 
 repositories {
     mavenCentral()
@@ -37,6 +33,10 @@ final String targetMc = String.valueOf(target.minecraft)
 // Minecraft 26.1 and newer are released without obfuscation (no mappings, no remapping).
 final boolean unobfuscated = !targetMc.startsWith('1.')
 apply plugin: unobfuscated ? 'net.fabricmc.fabric-loom' : 'net.fabricmc.fabric-loom-remap'
+
+base {
+    archivesName = "fishbattery-cape-bridge"
+}
 
 final String javaLevel = String.valueOf(target.java)
 final String targetClassifier = "${targetMc}-${targetLoader}"
