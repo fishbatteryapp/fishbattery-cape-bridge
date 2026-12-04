@@ -1,5 +1,8 @@
 plugins {
-    id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT'
+    // Minecraft 1.x is obfuscated and needs the remapping plugin; 26.x ships unobfuscated and
+    // uses plain fabric-loom. The right one is applied below, once the target is known.
+    id 'net.fabricmc.fabric-loom-remap' version '1.19-SNAPSHOT' apply false
+    id 'net.fabricmc.fabric-loom' version '1.19-SNAPSHOT' apply false
     id 'maven-publish'
 }
 
@@ -7,10 +10,6 @@ import groovy.json.JsonSlurper
 
 version = project.mod_version
 group = project.maven_group
-
-base {
-    archivesName = "fishbattery-cape-bridge"
-}
 
 repositories {
     mavenCentral()
@@ -31,6 +30,13 @@ if (!target) {
     throw new GradleException("Target ${targetId} not found in config/release-matrix.json")
 }
 final String targetMc = String.valueOf(target.minecraft)
+// Minecraft 26.1 and newer are released without obfuscation (no mappings, no remapping).
+final boolean unobfuscated = !targetMc.startsWith('1.')
+apply plugin: unobfuscated ? 'net.fabricmc.fabric-loom' : 'net.fabricmc.fabric-loom-remap'
+
+base {
+    archivesName = "fishbattery-cape-bridge"
+}
 
 final String javaLevel = String.valueOf(target.java)
 final String targetClassifier = "${targetMc}-${targetLoader}"
@@ -52,7 +58,21 @@ String resolveQuiltLoaderVersion(String mc, Object pinned) {
     throw new GradleException("Could not resolve a Quilt loader version for Minecraft ${mc}")
 }
 
-final String resolvedFabricLoader = String.valueOf(target.fabricLoader)
+String resolveFabricLoaderVersion(String mc, Object pinned) {
+    final String raw = String.valueOf(pinned ?: '').trim()
+    if (raw && !"latest".equalsIgnoreCase(raw)) return raw
+    try {
+        def data = new JsonSlurper().parse(new URL("https://meta.fabricmc.net/v2/versions/loader/${mc}"))
+        if (data instanceof List && !data.isEmpty()) {
+            def version = data[0]?.loader?.version
+            if (version) return String.valueOf(version)
+        }
+    } catch (Throwable ignored) {
+    }
+    throw new GradleException("Could not resolve a Fabric loader version for Minecraft ${mc}")
+}
+
+final String resolvedFabricLoader = resolveFabricLoaderVersion(targetMc, target.fabricLoader)
 final String resolvedQuiltLoader = targetLoader == 'quilt'
     ? resolveQuiltLoaderVersion(targetMc, target.quiltLoader)
     : String.valueOf(target.quiltLoader ?: '')
@@ -74,13 +94,16 @@ loom {
 
 dependencies {
     minecraft "com.mojang:minecraft:${targetMc}"
-    mappings loom.officialMojangMappings()
+    if (!unobfuscated) {
+        mappings loom.officialMojangMappings()
+    }
     compileOnly "net.fabricmc:sponge-mixin:0.16.5+mixin.0.8.7"
 
+    final String loaderConfiguration = unobfuscated ? 'implementation' : 'modImplementation'
     if (targetLoader == 'fabric') {
-        modImplementation "net.fabricmc:fabric-loader:${resolvedFabricLoader}"
+        add(loaderConfiguration, "net.fabricmc:fabric-loader:${resolvedFabricLoader}")
     } else {
-        modImplementation "org.quiltmc:quilt-loader:${resolvedQuiltLoader}"
+        add(loaderConfiguration, "org.quiltmc:quilt-loader:${resolvedQuiltLoader}")
     }
 }
 
@@ -139,8 +162,10 @@ jar {
     }
 }
 
-tasks.named('remapJar') {
-    archiveClassifier = targetClassifier
+if (!unobfuscated) {
+    tasks.named('remapJar') {
+        archiveClassifier = targetClassifier
+    }
 }
 
 tasks.register('printTarget') {

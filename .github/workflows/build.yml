@@ -33,6 +33,9 @@ jobs:
       matrix:
         include:
           # Newest and oldest supported versions, plus one per major API era.
+          - { target: mc263, loader: fabric }
+          - { target: mc263, loader: quilt }
+          - { target: mc261, loader: fabric }
           - { target: mc12111, loader: fabric }
           - { target: mc12111, loader: quilt }
           - { target: mc1211, loader: fabric }
@@ -43,11 +46,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Loom 1.19 runs on Java 25. Each target still compiles for its own Java level (options.release).
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
 
       - name: Build ${{ matrix.target }} (${{ matrix.loader }})
         run: |
