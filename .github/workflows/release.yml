@@ -45,11 +45,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Loom runs on Java 25; each target still compiles for its own Java level.
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
 
       - name: Build
         run: |
@@ -110,8 +111,8 @@ jobs:
                 built.append(jar.name)
               else:
                 missing.append(f"{mc} {loader}")
-                # The launcher installs the bridge on Minecraft 1.20 and newer.
-                if mc.startswith(("1.20", "1.21")):
+                # The launcher installs the bridge on Minecraft 1.20, 1.21 and 26.x.
+                if mc.startswith(("1.20", "1.21", "26.")):
                   launcher_missing.append(f"{mc} {loader}")
           if launcher_missing:
             sys.exit("Not publishing: jars the launcher needs failed to build: " + ", ".join(launcher_missing))
