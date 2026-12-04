@@ -33,26 +33,35 @@ jobs:
       matrix:
         include:
           # Newest and oldest supported versions, plus one per major API era.
-          - { target: mc263, loader: fabric, java: "25" }
-          - { target: mc263, loader: quilt, java: "25" }
-          - { target: mc261, loader: fabric, java: "25" }
-          - { target: mc12111, loader: fabric, java: "21" }
-          - { target: mc12111, loader: quilt, java: "21" }
-          - { target: mc1211, loader: fabric, java: "21" }
-          - { target: mc1201, loader: fabric, java: "21" }
-          - { target: mc1182, loader: fabric, java: "21" }
-          - { target: mc1165, loader: fabric, java: "21" }
+          - { target: mc263, loader: fabric }
+          - { target: mc263, loader: quilt }
+          - { target: mc261, loader: fabric }
+          - { target: mc12111, loader: fabric }
+          - { target: mc12111, loader: quilt }
+          - { target: mc1211, loader: fabric }
+          - { target: mc1201, loader: fabric }
+          - { target: mc1182, loader: fabric }
+          - { target: mc1165, loader: fabric }
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
+      # Loom 1.19 runs on Java 25. Each target still compiles for its own Java level (options.release).
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: ${{ matrix.java }}
+          java-version: "25"
 
       - name: Build ${{ matrix.target }} (${{ matrix.loader }})
         run: |
           chmod +x ./gradlew
           ./gradlew clean build -Ptarget=${{ matrix.target }} -Ploader=${{ matrix.loader }}
+
+      # TEMP: list Minecraft's screen methods for 26.x, to follow renames.
+      - name: Probe Minecraft screen API
+        if: failure() && startsWith(matrix.target, 'mc26')
+        run: |
+          jar=$(find ~/.gradle/caches -path '*minecraft*' -name '*.jar' | grep -i -E 'client|merged|common' | grep -v sources | head -5)
+          echo "$jar"
+          for j in $jar; do javap -p -cp "$j" net.minecraft.client.Minecraft 2>/dev/null | grep -i screen && break; done
