@@ -43,7 +43,7 @@ public final class CapeMenuBridge {
   private static void openCapeMenu(Screen parent) {
     final Minecraft mc = Minecraft.getInstance();
     if (mc == null) return;
-    mc.setScreen(new CapeSelectorScreen(parent));
+    ScreenNav.open(mc, new CapeSelectorScreen(parent));
   }
 
   private static boolean addWidget(Screen screen, Object widget) {

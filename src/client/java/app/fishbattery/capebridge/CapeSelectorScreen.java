@@ -55,7 +55,7 @@ public final class CapeSelectorScreen extends Screen {
         (btn) -> {
           LauncherCapeRuntime.selectCapeById("");
           // Re-open same page to refresh selected marker and keep UX consistent.
-          this.minecraft.setScreen(new CapeSelectorScreen(this.parent, currentPage));
+          ScreenNav.open(this.minecraft, new CapeSelectorScreen(this.parent, currentPage));
         }
       )
     );
@@ -77,7 +77,7 @@ public final class CapeSelectorScreen extends Screen {
           (btn) -> {
             LauncherCapeRuntime.selectCapeById(item.id);
             // Re-open to re-render active state and guarantee runtime side effects are reflected.
-            this.minecraft.setScreen(new CapeSelectorScreen(this.parent, currentPage));
+            ScreenNav.open(this.minecraft, new CapeSelectorScreen(this.parent, currentPage));
           }
         )
       );
@@ -96,7 +96,7 @@ public final class CapeSelectorScreen extends Screen {
         (btn) -> {
           // Page navigation clamps to valid bounds.
           final int prev = Math.max(0, currentPage - 1);
-          this.minecraft.setScreen(new CapeSelectorScreen(this.parent, prev));
+          ScreenNav.open(this.minecraft, new CapeSelectorScreen(this.parent, prev));
         }
       )
     );
@@ -107,7 +107,7 @@ public final class CapeSelectorScreen extends Screen {
         footerY,
         100,
         20,
-        (btn) -> this.minecraft.setScreen(this.parent)
+        (btn) -> ScreenNav.open(this.minecraft, this.parent)
       )
     );
     addWidgetCompat(
@@ -119,7 +119,7 @@ public final class CapeSelectorScreen extends Screen {
         20,
         (btn) -> {
           final int next = Math.min(totalPages - 1, currentPage + 1);
-          this.minecraft.setScreen(new CapeSelectorScreen(this.parent, next));
+          ScreenNav.open(this.minecraft, new CapeSelectorScreen(this.parent, next));
         }
       )
     );
@@ -129,7 +129,7 @@ public final class CapeSelectorScreen extends Screen {
   public void onClose() {
     // Always return to caller screen rather than defaulting to generic back behavior.
     final Minecraft mc = this.minecraft;
-    if (mc != null) mc.setScreen(this.parent);
+    if (mc != null) ScreenNav.open(mc, this.parent);
   }
 
   private Component decorateSelected(String label, boolean selected) {
