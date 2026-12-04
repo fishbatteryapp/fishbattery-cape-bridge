@@ -57,11 +57,3 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew clean build -Ptarget=${{ matrix.target }} -Ploader=${{ matrix.loader }}
-
-      # TEMP: list Minecraft's screen methods for 26.x, to follow renames.
-      - name: Probe Minecraft screen API
-        if: failure() && startsWith(matrix.target, 'mc26')
-        run: |
-          jar=$(find ~/.gradle/caches -path '*minecraft*' -name '*.jar' | grep -i -E 'client|merged|common' | grep -v sources | head -5)
-          echo "$jar"
-          for j in $jar; do javap -p -cp "$j" net.minecraft.client.Minecraft 2>/dev/null | grep -i screen && break; done
