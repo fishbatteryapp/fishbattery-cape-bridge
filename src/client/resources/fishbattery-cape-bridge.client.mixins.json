@@ -9,7 +9,8 @@
     "PlayerInfoSkinMixin",
     "TitleScreenCapeButtonMixin",
     "PauseScreenCapeButtonMixin",
-    "GameMenuScreenCapeButtonMixin"
+    "GameMenuScreenCapeButtonMixin",
+    "MinecraftFrameMixin"
   ],
   "injectors": {
     "defaultRequire": 1

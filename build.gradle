@@ -182,3 +182,38 @@ publishing {
         }
     }
 }
+
+// The FPS recorder hooks Minecraft#runTick by name (require = 0, so a rename only turns FPS
+// recording off). Fail the build when the method is missing, so a rename is caught here and not
+// by players wondering why the Performance tab stays empty.
+tasks.register('checkFpsHookTarget') {
+    doLast {
+        final def sourceSet = sourceSets.findByName('client') ?: sourceSets.main
+        final String entryName = 'net/minecraft/client/Minecraft.class'
+        byte[] bytes = null
+        for (File f : sourceSet.compileClasspath.files) {
+            if (!f.name.endsWith('.jar') || !f.isFile()) continue
+            final def zip = new java.util.zip.ZipFile(f)
+            try {
+                final def entry = zip.getEntry(entryName)
+                if (entry != null) {
+                    bytes = zip.getInputStream(entry).bytes
+                    break
+                }
+            } finally {
+                zip.close()
+            }
+        }
+        if (bytes == null) {
+            throw new GradleException("checkFpsHookTarget: ${entryName} not found on the compile classpath")
+        }
+        if (!new String(bytes, 'ISO-8859-1').contains('runTick')) {
+            throw new GradleException("checkFpsHookTarget: Minecraft ${targetMc} has no runTick method; update MinecraftFrameMixin")
+        }
+        println "checkFpsHookTarget: Minecraft ${targetMc} has runTick"
+    }
+}
+
+tasks.named('build') {
+    dependsOn('checkFpsHookTarget')
+}
