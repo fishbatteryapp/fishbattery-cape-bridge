@@ -221,30 +221,39 @@ tasks.named('build') {
     dependsOn('checkHookTargets')
 }
 
-// On obfuscated versions the hook names must also be in the refmap, or Mixin can't find the
-// methods in the game. Checks the finished jar.
+// On obfuscated versions the hook name must also be remapped to the game's intermediary name
+// (Loom rewrites it in the mixin class, or lists it in a refmap), or Mixin can't find the method
+// in the game. Checks the finished jar.
 if (!unobfuscated) {
-    tasks.register('checkCapeRefmap') {
+    tasks.register('checkCapeRemap') {
         dependsOn('remapJar')
         doLast {
+            final def sourceSet = sourceSets.findByName('client') ?: sourceSets.main
+            final String playerInfo = new String(readMinecraftClass(sourceSet, 'net/minecraft/client/multiplayer/PlayerInfo.class'), 'ISO-8859-1')
+            final boolean capeLocation = playerInfo.contains('getCapeLocation')
+            final String hook = capeLocation ? 'getCapeLocation' : 'getSkin'
+            final String mixin = capeLocation ? 'PlayerInfoCapeLocationMixin' : 'PlayerInfoSkinMixin'
             final File jar = tasks.named('remapJar').get().archiveFile.get().asFile
             final def zip = new java.util.zip.ZipFile(jar)
             String refmap = ''
+            String mixinClass = null
             try {
-                zip.entries().each { e -> if (e.name.endsWith('refmap.json')) refmap += zip.getInputStream(e).getText('UTF-8') }
+                zip.entries().each { e ->
+                    if (e.name.endsWith('refmap.json')) refmap += zip.getInputStream(e).getText('UTF-8')
+                    if (e.name.endsWith("/${mixin}.class")) mixinClass = new String(zip.getInputStream(e).bytes, 'ISO-8859-1')
+                }
             } finally {
                 zip.close()
             }
-            final def sourceSet = sourceSets.findByName('client') ?: sourceSets.main
-            final String playerInfo = new String(readMinecraftClass(sourceSet, 'net/minecraft/client/multiplayer/PlayerInfo.class'), 'ISO-8859-1')
-            final String hook = playerInfo.contains('getCapeLocation') ? 'getCapeLocation' : 'getSkin'
-            if (!refmap.contains("\"${hook}\"")) {
-                throw new GradleException("checkCapeRefmap: the ${targetMc} jar's refmap has no ${hook}; the cape would not show in-game")
+            if (mixinClass == null) throw new GradleException("checkCapeRemap: ${mixin} is missing from the jar")
+            final boolean remapped = refmap.contains("\"${hook}\"") || (!mixinClass.contains(hook) && mixinClass.contains('method_'))
+            if (!remapped) {
+                throw new GradleException("checkCapeRemap: ${mixin} still names ${hook} in the ${targetMc} jar; the cape would not show in-game")
             }
-            println "checkCapeRefmap: refmap maps PlayerInfo#${hook}"
+            println "checkCapeRemap: ${mixin} hooks PlayerInfo#${hook} (remapped)"
         }
     }
     tasks.named('build') {
-        dependsOn('checkCapeRefmap')
+        dependsOn('checkCapeRemap')
     }
 }
