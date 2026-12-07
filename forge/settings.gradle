@@ -4,6 +4,8 @@
 //   ./gradlew -p forge clean build -Ptarget=mc1201 -Ploader=forge
 pluginManagement {
     repositories {
+        // Central first: the plugin portal's redirects for plugin dependencies (gson) fail now and then.
+        mavenCentral()
         gradlePluginPortal()
         maven { url = 'https://maven.neoforged.net/releases' }
     }
