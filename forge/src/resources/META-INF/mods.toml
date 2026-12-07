@@ -1,0 +1,21 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "GPL-3.0-or-later"
+issueTrackerURL = "https://github.com/fishbatteryapp/fishbattery-cape-bridge/issues"
+
+[[mods]]
+modId = "${id}"
+version = "${version}"
+displayName = "Fishbattery Cape Bridge (Forge)"
+description = "Applies launcher-selected local capes for the signed-in player."
+authors = "Fishbattery"
+logoFile = "assets/fishbattery_cape_bridge/icon.png"
+# Client-only: servers don't need it, and players without it can still join.
+displayTest = "IGNORE_ALL_VERSION"
+
+[[dependencies.${id}]]
+modId = "minecraft"
+mandatory = true
+versionRange = "[${minecraft}]"
+ordering = "NONE"
+side = "CLIENT"

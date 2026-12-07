@@ -3,14 +3,11 @@
   "package": "app.fishbattery.capebridge.mixin.client",
   "compatibilityLevel": "${mixinLevel}",
   "client": [
-    "PlayerListEntryCapeMixin",
-    "PlayerListEntrySkinMixin",
     "PlayerInfoCapeMixin",
     "PlayerInfoCapeLocationMixin",
     "PlayerInfoSkinMixin",
     "TitleScreenCapeButtonMixin",
     "PauseScreenCapeButtonMixin",
-    "GameMenuScreenCapeButtonMixin",
     "MinecraftFrameMixin"
   ],
   "injectors": {

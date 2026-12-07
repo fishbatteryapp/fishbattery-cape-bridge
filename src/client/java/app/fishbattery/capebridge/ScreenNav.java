@@ -1,13 +1,13 @@
 package app.fishbattery.capebridge;
 
 import java.lang.reflect.Method;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 
-// Opens a screen on every supported Minecraft version. One source tree builds for 1.16 through
-// 26.x, and Minecraft 26.3 renamed Minecraft#setScreen to setScreenAndShow, so the call is
-// resolved at runtime: the intermediary name on obfuscated 1.x, then the plain names on 26.x.
+// Opens a screen on every supported Minecraft version and loader. One source tree builds for 1.16
+// through 26.x, and Minecraft 26.3 renamed Minecraft#setScreen to setScreenAndShow, so the call is
+// resolved at runtime: Fabric's intermediary name or Forge's SRG name on obfuscated 1.x, then the
+// plain names (NeoForge 1.20.5+ and 26.x run with Mojang's names).
 final class ScreenNav {
   private static Method setScreen;
   private static boolean resolved;
@@ -36,13 +36,11 @@ final class ScreenNav {
   }
 
   private static String[] candidateNames() {
-    String intermediary = null;
-    try {
-      intermediary = FabricLoader.getInstance().getMappingResolver().mapMethodName(
-          "intermediary", "net.minecraft.class_310", "method_1507", "(Lnet/minecraft/class_437;)V");
-    } catch (Throwable ignored) {}
+    final String intermediary = Platform.intermediaryMethodName(
+        "net.minecraft.class_310", "method_1507", "(Lnet/minecraft/class_437;)V");
+    // m_91152_ is Minecraft#setScreen on Forge 1.17 to 1.20.1.
     return intermediary == null
-        ? new String[] {"setScreen", "setScreenAndShow"}
+        ? new String[] {"setScreen", "setScreenAndShow", "m_91152_"}
         : new String[] {intermediary, "setScreen", "setScreenAndShow"};
   }
 }
