@@ -53,8 +53,8 @@ The launcher's Performance tab and FPS estimates use frame rates recorded by thi
 - A frame counts only while a world is loaded, no menu is open, the game window is in front and
   the player has moved or looked around in the last 20 seconds.
 - The summary (average FPS, 1% and 0.1% lows from a 0.1 ms frame-time histogram, peak memory,
-  window size) is written to that file every 30 seconds and when the game closes. The mod sends
-  nothing anywhere; the launcher decides what to do with the file.
+  window size, graphics card name) is written to that file every 30 seconds and when the game
+  closes. The mod sends nothing anywhere; the launcher decides what to do with the file.
 - `-Dfishbattery.pcTest=1` runs the launcher's "Test this PC" instead: once the world has loaded and
   a 15-second warm-up has passed, the view turns a full circle over 60 seconds of counted frames,
   the result is written and the game closes.

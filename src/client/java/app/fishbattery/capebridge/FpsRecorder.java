@@ -52,6 +52,8 @@ public final class FpsRecorder {
   private static long peakUsedBytes;
   private static int width;
   private static int height;
+  private static String gpu = "";
+  private static boolean gpuRead;
 
   private static long lastActivityNs;
   private static double lastX = Double.NaN;
@@ -147,10 +149,34 @@ public final class FpsRecorder {
     frames++;
     countedNs += frameNs;
     histogram[(int) Math.min(BUCKETS - 1, frameNs / BUCKET_NS)]++;
+    if (!gpuRead) readGpu();
     if ((frames & 255) == 1 && mc.getWindow() != null) {
       width = mc.getWindow().getWidth();
       height = mc.getWindow().getHeight();
     }
+  }
+
+  // The graphics card's name, for estimates from players with the same card. Read through
+  // reflection so a renderer without OpenGL just leaves it empty.
+  private static void readGpu() {
+    gpuRead = true;
+    try {
+      final Class<?> gl = Class.forName("org.lwjgl.opengl.GL11");
+      final Object name = gl.getMethod("glGetString", int.class).invoke(null, 0x1F01); // GL_RENDERER
+      if (name != null) gpu = name.toString().trim();
+    } catch (Throwable ignored) {
+      gpu = "";
+    }
+  }
+
+  private static String jsonString(String value) {
+    final StringBuilder out = new StringBuilder(value.length() + 2).append('"');
+    for (char c : value.toCharArray()) {
+      if (c == '"' || c == '\\') out.append('\\').append(c);
+      else if (c < 0x20) out.append(' ');
+      else out.append(c);
+    }
+    return out.append('"').toString();
   }
 
   private static void pcTestFrame(Minecraft mc, Player player, boolean playing, long frameNs, long now) {
@@ -247,7 +273,7 @@ public final class FpsRecorder {
           Locale.ROOT,
           "{\"schema\":1,\"mod\":\"%s\",\"pcTest\":%s,\"pcTestComplete\":%s,\"startedAt\":%d,\"updatedAt\":%d,"
               + "\"activeMs\":%d,\"frames\":%d,\"avgFps\":%.1f,\"low1Fps\":%.1f,\"low01Fps\":%.1f,"
-              + "\"peakMemoryMb\":%d,\"width\":%d,\"height\":%d}",
+              + "\"peakMemoryMb\":%d,\"width\":%d,\"height\":%d,\"gpu\":%s}",
           modVersion(),
           pcTest,
           pcTest && pcTestPhase == 3,
@@ -260,7 +286,8 @@ public final class FpsRecorder {
           lowFps(0.001),
           peakUsedBytes / (1024 * 1024),
           width,
-          height);
+          height,
+          jsonString(gpu));
       final Path tmp = outPath.resolveSibling(outPath.getFileName() + ".tmp");
       Files.write(tmp, json.getBytes(StandardCharsets.UTF_8));
       Files.move(tmp, outPath, StandardCopyOption.REPLACE_EXISTING);
