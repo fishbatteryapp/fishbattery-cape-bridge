@@ -13,6 +13,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
@@ -69,7 +70,7 @@ public final class LauncherCapeRuntime {
       Object replacementCape = coerceCapeForExpectedType(currentCape != null ? currentCape.getClass() : null, capeTextureId);
       if (replacementCape == null) replacementCape = capeTextureId;
 
-      if (skinLike.getClass().isRecord()) {
+      if (isRecord(skinLike.getClass())) {
         final Object replacedRecord = tryReplaceCapeOnRecordSkin(skinLike, replacementCape);
         if (replacedRecord != null) return replacedRecord;
       }
@@ -108,14 +109,14 @@ public final class LauncherCapeRuntime {
   private static Object tryReplaceCapeOnRecordSkin(Object skinLike, Object capeTextureId) {
     try {
       final Class<?> skinClass = skinLike.getClass();
-      final java.lang.reflect.RecordComponent[] components = skinClass.getRecordComponents();
+      final Object[] components = recordComponents(skinClass);
       if (components == null || components.length == 0) return null;
 
       final Class<?>[] constructorTypes = new Class<?>[components.length];
       final Object[] args = new Object[components.length];
       for (int i = 0; i < components.length; i++) {
-        constructorTypes[i] = components[i].getType();
-        Method accessor = components[i].getAccessor();
+        constructorTypes[i] = (Class<?>) componentCall(components[i], "getType");
+        Method accessor = (Method) componentCall(components[i], "getAccessor");
         accessor.setAccessible(true);
         args[i] = accessor.invoke(skinLike);
       }
@@ -137,12 +138,12 @@ public final class LauncherCapeRuntime {
     }
   }
 
-  private static int findCapeComponentIndex(java.lang.reflect.RecordComponent[] components, Object capeTextureId) {
+  private static int findCapeComponentIndex(Object[] components, Object capeTextureId) throws Exception {
     final Class<?> capeType = capeTextureId.getClass();
     int matchCount = 0;
     int lastMatch = -1;
     for (int i = 0; i < components.length; i++) {
-      final Class<?> type = components[i].getType();
+      final Class<?> type = (Class<?>) componentCall(components[i], "getType");
       if (isAssignable(type, capeType) || isAssignable(capeType, type)) {
         matchCount += 1;
         lastMatch = i;
@@ -152,7 +153,7 @@ public final class LauncherCapeRuntime {
     if (matchCount == 1) return lastMatch;
 
     for (int i = 0; i < components.length; i++) {
-      final String name = String.valueOf(components[i].getName()).toLowerCase(Locale.ROOT);
+      final String name = String.valueOf(componentCall(components[i], "getName")).toLowerCase(Locale.ROOT);
       if (name.contains("cape")) return i;
     }
     return -1;
@@ -318,7 +319,7 @@ public final class LauncherCapeRuntime {
   private static CapeSource resolveCapeSource(String rawPath, String rawUrl) {
     if (!rawPath.isEmpty()) {
       try {
-        final Path path = Path.of(rawPath);
+        final Path path = Paths.get(rawPath);
         if (Files.isRegularFile(path)) {
           final long mtime = Files.getLastModifiedTime(path).toMillis();
           return new CapeSource(Files.newInputStream(path), "path:" + rawPath + ":" + mtime);
@@ -335,7 +336,7 @@ public final class LauncherCapeRuntime {
             final String body = rawUrl.substring(comma + 1);
             final byte[] bytes = head.contains(";base64")
               ? Base64.getDecoder().decode(body)
-              : URLDecoder.decode(body, StandardCharsets.UTF_8).getBytes(StandardCharsets.UTF_8);
+              : URLDecoder.decode(body, "UTF-8").getBytes(StandardCharsets.UTF_8);
             return new CapeSource(new java.io.ByteArrayInputStream(bytes), "data:" + bytes.length);
           }
         } else if (rawUrl.startsWith("http://") || rawUrl.startsWith("https://")) {
@@ -669,11 +670,11 @@ public final class LauncherCapeRuntime {
     final String raw = String.valueOf(System.getProperty(CAPE_CATALOG_PROPERTY, "")).trim();
     if (!raw.isEmpty()) {
       try {
-        return Path.of(raw);
+        return Paths.get(raw);
       } catch (Exception ignored) {}
     }
     try {
-      return Path.of(".fishbattery", "launcher-capes.txt");
+      return Paths.get(".fishbattery", "launcher-capes.txt");
     } catch (Exception ignored) {
       return null;
     }
@@ -683,7 +684,7 @@ public final class LauncherCapeRuntime {
     final String raw = String.valueOf(System.getProperty(CAPE_META_PROPERTY, "")).trim();
     if (raw.isEmpty()) return null;
     try {
-      return Path.of(raw);
+      return Paths.get(raw);
     } catch (Exception ignored) {
       return null;
     }
@@ -691,14 +692,35 @@ public final class LauncherCapeRuntime {
 
   private static String decodeCatalogField(String value) {
     try {
-      return URLDecoder.decode(String.valueOf(value), StandardCharsets.UTF_8);
+      return URLDecoder.decode(String.valueOf(value), "UTF-8");
     } catch (Exception ignored) {
       return String.valueOf(value);
     }
   }
 
   private static String encodeCatalogField(String value) {
-    return java.net.URLEncoder.encode(String.valueOf(value == null ? "" : value), StandardCharsets.UTF_8);
+    try {
+      return java.net.URLEncoder.encode(String.valueOf(value == null ? "" : value), "UTF-8");
+    } catch (java.io.UnsupportedEncodingException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  // Records arrived in Java 16; the 1.16 jar compiles for Java 8, so they're read by reflection.
+  private static boolean isRecord(Class<?> type) {
+    try {
+      return Boolean.TRUE.equals(Class.class.getMethod("isRecord").invoke(type));
+    } catch (Throwable t) {
+      return false;
+    }
+  }
+
+  private static Object[] recordComponents(Class<?> type) throws Exception {
+    return (Object[]) Class.class.getMethod("getRecordComponents").invoke(type);
+  }
+
+  private static Object componentCall(Object component, String method) throws Exception {
+    return component.getClass().getMethod(method).invoke(component);
   }
 
   private static void saveSelectedCapeToCatalog(String selectedCapeId) {

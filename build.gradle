@@ -77,6 +77,12 @@ final String resolvedQuiltLoader = targetLoader == 'quilt'
     ? resolveQuiltLoaderVersion(targetMc, target.quiltLoader)
     : String.valueOf(target.quiltLoader ?: '')
 
+// 1.16 and 1.17 can't split client and common sources, so the client code goes into main.
+if (!supportsSplitSources) {
+    sourceSets.main.java.srcDir('src/client/java')
+    sourceSets.main.resources.srcDir('src/client/resources')
+}
+
 loom {
     if (supportsSplitSources) {
         splitEnvironmentSourceSets()
@@ -104,6 +110,16 @@ dependencies {
         add(loaderConfiguration, "net.fabricmc:fabric-loader:${resolvedFabricLoader}")
     } else {
         add(loaderConfiguration, "org.quiltmc:quilt-loader:${resolvedQuiltLoader}")
+    }
+}
+
+// Mixin refuses a compatibility level above the Java the game runs on (Java 8 for 1.16).
+final String mixinLevel = Integer.parseInt(javaLevel) < 16 ? 'JAVA_8' : (Integer.parseInt(javaLevel) < 17 ? 'JAVA_16' : 'JAVA_17')
+
+tasks.withType(ProcessResources).configureEach {
+    inputs.property 'mixinLevel', mixinLevel
+    filesMatching('*.mixins.json') {
+        expand(mixinLevel: mixinLevel)
     }
 }
 
@@ -180,5 +196,80 @@ publishing {
             artifactId = 'fishbattery-cape-bridge'
             from components.java
         }
+    }
+}
+
+// The FPS recorder and the launcher cape hook Minecraft methods by name with require = 0, so a
+// rename only turns the feature off quietly. Fail the build instead, so a rename is caught here
+// and not by players: Minecraft#runTick for FPS, and PlayerInfo#getCapeLocation (1.20, 1.20.1)
+// or PlayerInfo#getSkin (1.20.2 and newer) for the cape.
+byte[] readMinecraftClass(SourceSet sourceSet, String entryName) {
+    for (File f : sourceSet.compileClasspath.files) {
+        if (!f.name.endsWith('.jar') || !f.isFile()) continue
+        final def zip = new java.util.zip.ZipFile(f)
+        try {
+            final def entry = zip.getEntry(entryName)
+            if (entry != null) return zip.getInputStream(entry).bytes
+        } finally {
+            zip.close()
+        }
+    }
+    throw new GradleException("${entryName} not found on the compile classpath")
+}
+
+tasks.register('checkHookTargets') {
+    doLast {
+        final def sourceSet = sourceSets.findByName('client') ?: sourceSets.main
+        final String minecraft = new String(readMinecraftClass(sourceSet, 'net/minecraft/client/Minecraft.class'), 'ISO-8859-1')
+        if (!minecraft.contains('runTick')) {
+            throw new GradleException("checkHookTargets: Minecraft ${targetMc} has no Minecraft#runTick; update MinecraftFrameMixin")
+        }
+        final String playerInfo = new String(readMinecraftClass(sourceSet, 'net/minecraft/client/multiplayer/PlayerInfo.class'), 'ISO-8859-1')
+        final boolean capeLocation = playerInfo.contains('getCapeLocation')
+        if (!capeLocation && !playerInfo.contains('getSkin')) {
+            throw new GradleException("checkHookTargets: Minecraft ${targetMc} PlayerInfo has neither getCapeLocation nor getSkin; update the cape mixins")
+        }
+        println "checkHookTargets: Minecraft ${targetMc} has runTick and PlayerInfo#${capeLocation ? 'getCapeLocation' : 'getSkin'}"
+    }
+}
+
+tasks.named('build') {
+    dependsOn('checkHookTargets')
+}
+
+// On obfuscated versions the hook name must also be remapped to the game's intermediary name
+// (Loom rewrites it in the mixin class, or lists it in a refmap), or Mixin can't find the method
+// in the game. Checks the finished jar.
+if (!unobfuscated) {
+    tasks.register('checkCapeRemap') {
+        dependsOn('remapJar')
+        doLast {
+            final def sourceSet = sourceSets.findByName('client') ?: sourceSets.main
+            final String playerInfo = new String(readMinecraftClass(sourceSet, 'net/minecraft/client/multiplayer/PlayerInfo.class'), 'ISO-8859-1')
+            final boolean capeLocation = playerInfo.contains('getCapeLocation')
+            final String hook = capeLocation ? 'getCapeLocation' : 'getSkin'
+            final String mixin = capeLocation ? 'PlayerInfoCapeLocationMixin' : 'PlayerInfoSkinMixin'
+            final File jar = tasks.named('remapJar').get().archiveFile.get().asFile
+            final def zip = new java.util.zip.ZipFile(jar)
+            String refmap = ''
+            String mixinClass = null
+            try {
+                zip.entries().each { e ->
+                    if (e.name.endsWith('refmap.json')) refmap += zip.getInputStream(e).getText('UTF-8')
+                    if (e.name.endsWith("/${mixin}.class")) mixinClass = new String(zip.getInputStream(e).bytes, 'ISO-8859-1')
+                }
+            } finally {
+                zip.close()
+            }
+            if (mixinClass == null) throw new GradleException("checkCapeRemap: ${mixin} is missing from the jar")
+            final boolean remapped = refmap.contains("\"${hook}\"") || (!mixinClass.contains(hook) && mixinClass.contains('method_'))
+            if (!remapped) {
+                throw new GradleException("checkCapeRemap: ${mixin} still names ${hook} in the ${targetMc} jar; the cape would not show in-game")
+            }
+            println "checkCapeRemap: ${mixin} hooks PlayerInfo#${hook} (remapped)"
+        }
+    }
+    tasks.named('build') {
+        dependsOn('checkCapeRemap')
     }
 }

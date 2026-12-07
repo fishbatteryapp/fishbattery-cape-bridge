@@ -4,7 +4,9 @@ Standalone repo scaffold for the launcher cape bridge mod.
 
 ## Targets
 - Fabric and Quilt
-- Minecraft versions: 1.21.11 down to 1.16 (matrix in `config/release-matrix.json`)
+- Minecraft versions: 26.3 down to 1.16 (matrix in `config/release-matrix.json`); the launcher
+  installs the bridge on every Fabric or Quilt version it finds a jar for
+- Any Fabric or Quilt loader version that runs the Minecraft version (the jar asks for no minimum)
 
 ## Build one target
 ```powershell
@@ -25,7 +27,8 @@ GitHub Actions workflow: `.github/workflows/release.yml`
   The launcher reads the latest release and picks the jar for the instance's Minecraft version and
   loader, so all jars have to be in that one release.
 - It refuses to publish if a Minecraft 1.20+ jar failed to build (the launcher installs the bridge
-  on 1.20 and newer); older targets that fail are listed in the release notes.
+  on every version with a jar, and needs 1.20 and newer); older targets that fail are listed in the
+  release notes and the launcher skips them.
 
 ## Notes
 - Source currently uses modern client skin APIs from the existing bridge implementation.
@@ -45,3 +48,19 @@ sharing of their own cape off in the launcher).
 - Cape images must be HTTPS (plain HTTP is allowed only for `localhost`), at most 1 MB, and are
   downloaded once per cape, not once per player.
 - `-Dfishbattery.sharedCapes.enabled=false` turns other players' capes off.
+
+## FPS recording
+The launcher's Performance tab and FPS estimates use frame rates recorded by this mod.
+
+- The launcher turns it on with `-Dfishbattery.fps.out=<file>`; without it nothing is recorded.
+- A frame counts only while a world is loaded, no menu is open, the game window is in front and
+  the player has moved or looked around in the last 20 seconds.
+- The summary (average FPS, 1% and 0.1% lows from a 0.1 ms frame-time histogram, peak memory,
+  window size, graphics card name) is written to that file every 30 seconds and when the game
+  closes. The mod sends nothing anywhere; the launcher decides what to do with the file.
+- `-Dfishbattery.pcTest=1` runs the launcher's "Test this PC" instead: once the world has loaded and
+  a 15-second warm-up has passed, the view turns a full circle over 60 seconds of counted frames,
+  the result is written and the game closes.
+- The world for that test is built by `scripts/make-pc-test-world.py` (vanilla 1.21.1 server, fixed
+  seed, frozen time and weather, no mob spawning, spawn area pre-generated) and attached to each
+  release as `fishbattery-pc-test-world-1.21.1.zip`.

@@ -18,7 +18,8 @@ public final class CapeMenuBridge {
   private CapeMenuBridge() {}
 
   public static void tryAttachToScreen(Object screenLike, boolean pauseMenu) {
-    if (!(screenLike instanceof Screen screen)) return;
+    if (!(screenLike instanceof Screen)) return;
+    final Screen screen = (Screen) screenLike;
     if (isAlreadyAdded(screen)) return;
     final Minecraft mc = Minecraft.getInstance();
     final int width = mc != null && mc.getWindow() != null

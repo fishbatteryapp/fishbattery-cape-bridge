@@ -1,0 +1,32 @@
+name: PC test world
+
+# Builds the world the launcher's "Test this PC" runs in, when the generator changes. The Release
+# workflow builds it again and attaches it to the release.
+
+on:
+  pull_request:
+    paths:
+      - scripts/make-pc-test-world.py
+      - .github/workflows/pc-test-world.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  world:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Generate world
+        run: python3 scripts/make-pc-test-world.py 1.21.1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pc-test-world
+          path: dist/fishbattery-pc-test-world-*.zip
+          if-no-files-found: error
+          retention-days: 7

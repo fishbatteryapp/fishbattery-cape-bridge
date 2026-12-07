@@ -74,12 +74,30 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # The world the launcher's "Test this PC" runs in (Minecraft 1.21.1, fixed seed).
+  pc-test-world:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Generate world
+        run: python3 scripts/make-pc-test-world.py 1.21.1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pc-test-world
+          path: dist/fishbattery-pc-test-world-*.zip
+          if-no-files-found: error
+          retention-days: 7
+
   # One release (vX.Y.Z) holding every jar, marked as the latest release. The launcher reads
   # releases/latest and picks the jar for the instance's Minecraft version and loader, so all
   # jars must be in a single release. Targets that failed to build are listed in the notes.
   publish:
-    needs: [prepare-matrix, build]
-    if: ${{ !cancelled() && needs.prepare-matrix.result == 'success' }}
+    needs: [prepare-matrix, build, pc-test-world]
+    if: ${{ !cancelled() && needs.prepare-matrix.result == 'success' && needs.pc-test-world.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -111,7 +129,8 @@ jobs:
                 built.append(jar.name)
               else:
                 missing.append(f"{mc} {loader}")
-                # The launcher installs the bridge on Minecraft 1.20, 1.21 and 26.x.
+                # The launcher installs the bridge on every version it finds a jar for; a release still needs
+                # the 1.20, 1.21 and 26.x jars.
                 if mc.startswith(("1.20", "1.21", "26.")):
                   launcher_missing.append(f"{mc} {loader}")
           if launcher_missing:
@@ -134,4 +153,6 @@ jobs:
           body_path: release-notes.md
           make_latest: "true"
           overwrite_files: true
-          files: dist/*.jar
+          files: |
+            dist/*.jar
+            dist/fishbattery-pc-test-world-*.zip

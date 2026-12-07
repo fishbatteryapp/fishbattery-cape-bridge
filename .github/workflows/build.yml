@@ -40,8 +40,11 @@ jobs:
           - { target: mc12111, loader: quilt }
           - { target: mc1211, loader: fabric }
           - { target: mc1201, loader: fabric }
+          - { target: mc1194, loader: fabric }
           - { target: mc1182, loader: fabric }
+          - { target: mc1171, loader: fabric }
           - { target: mc1165, loader: fabric }
+          - { target: mc1165, loader: quilt }
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

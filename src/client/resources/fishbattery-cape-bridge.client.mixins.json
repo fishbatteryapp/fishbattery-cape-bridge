@@ -1,15 +1,17 @@
 {
   "required": true,
   "package": "app.fishbattery.capebridge.mixin.client",
-  "compatibilityLevel": "JAVA_17",
+  "compatibilityLevel": "${mixinLevel}",
   "client": [
     "PlayerListEntryCapeMixin",
     "PlayerListEntrySkinMixin",
     "PlayerInfoCapeMixin",
+    "PlayerInfoCapeLocationMixin",
     "PlayerInfoSkinMixin",
     "TitleScreenCapeButtonMixin",
     "PauseScreenCapeButtonMixin",
-    "GameMenuScreenCapeButtonMixin"
+    "GameMenuScreenCapeButtonMixin",
+    "MinecraftFrameMixin"
   ],
   "injectors": {
     "defaultRequire": 1
