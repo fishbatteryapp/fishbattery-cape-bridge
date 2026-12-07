@@ -13,6 +13,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
@@ -318,7 +319,7 @@ public final class LauncherCapeRuntime {
   private static CapeSource resolveCapeSource(String rawPath, String rawUrl) {
     if (!rawPath.isEmpty()) {
       try {
-        final Path path = Path.of(rawPath);
+        final Path path = Paths.get(rawPath);
         if (Files.isRegularFile(path)) {
           final long mtime = Files.getLastModifiedTime(path).toMillis();
           return new CapeSource(Files.newInputStream(path), "path:" + rawPath + ":" + mtime);
@@ -669,11 +670,11 @@ public final class LauncherCapeRuntime {
     final String raw = String.valueOf(System.getProperty(CAPE_CATALOG_PROPERTY, "")).trim();
     if (!raw.isEmpty()) {
       try {
-        return Path.of(raw);
+        return Paths.get(raw);
       } catch (Exception ignored) {}
     }
     try {
-      return Path.of(".fishbattery", "launcher-capes.txt");
+      return Paths.get(".fishbattery", "launcher-capes.txt");
     } catch (Exception ignored) {
       return null;
     }
@@ -683,7 +684,7 @@ public final class LauncherCapeRuntime {
     final String raw = String.valueOf(System.getProperty(CAPE_META_PROPERTY, "")).trim();
     if (raw.isEmpty()) return null;
     try {
-      return Path.of(raw);
+      return Paths.get(raw);
     } catch (Exception ignored) {
       return null;
     }

@@ -4,7 +4,9 @@ Standalone repo scaffold for the launcher cape bridge mod.
 
 ## Targets
 - Fabric and Quilt
-- Minecraft versions: 1.21.11 down to 1.16 (matrix in `config/release-matrix.json`)
+- Minecraft versions: 26.3 down to 1.16 (matrix in `config/release-matrix.json`); the launcher
+  installs the bridge on every Fabric or Quilt version it finds a jar for
+- Any Fabric or Quilt loader version that runs the Minecraft version (the jar asks for no minimum)
 
 ## Build one target
 ```powershell
@@ -25,7 +27,8 @@ GitHub Actions workflow: `.github/workflows/release.yml`
   The launcher reads the latest release and picks the jar for the instance's Minecraft version and
   loader, so all jars have to be in that one release.
 - It refuses to publish if a Minecraft 1.20+ jar failed to build (the launcher installs the bridge
-  on 1.20 and newer); older targets that fail are listed in the release notes.
+  on every version with a jar, and needs 1.20 and newer); older targets that fail are listed in the
+  release notes and the launcher skips them.
 
 ## Notes
 - Source currently uses modern client skin APIs from the existing bridge implementation.

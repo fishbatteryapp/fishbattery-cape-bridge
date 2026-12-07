@@ -24,7 +24,7 @@
     }
   ],
   "depends": {
-    "fabricloader": ">=${loader}",
+    "fabricloader": "*",
     "minecraft": "~${minecraft}"
   },
   "suggests": {

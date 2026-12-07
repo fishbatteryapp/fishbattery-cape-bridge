@@ -77,6 +77,12 @@ final String resolvedQuiltLoader = targetLoader == 'quilt'
     ? resolveQuiltLoaderVersion(targetMc, target.quiltLoader)
     : String.valueOf(target.quiltLoader ?: '')
 
+// 1.16 and 1.17 can't split client and common sources, so the client code goes into main.
+if (!supportsSplitSources) {
+    sourceSets.main.java.srcDir('src/client/java')
+    sourceSets.main.resources.srcDir('src/client/resources')
+}
+
 loom {
     if (supportsSplitSources) {
         splitEnvironmentSourceSets()
@@ -104,6 +110,16 @@ dependencies {
         add(loaderConfiguration, "net.fabricmc:fabric-loader:${resolvedFabricLoader}")
     } else {
         add(loaderConfiguration, "org.quiltmc:quilt-loader:${resolvedQuiltLoader}")
+    }
+}
+
+// Mixin refuses a compatibility level above the Java the game runs on (Java 8 for 1.16).
+final String mixinLevel = Integer.parseInt(javaLevel) < 16 ? 'JAVA_8' : (Integer.parseInt(javaLevel) < 17 ? 'JAVA_16' : 'JAVA_17')
+
+tasks.withType(ProcessResources).configureEach {
+    inputs.property 'mixinLevel', mixinLevel
+    filesMatching('*.mixins.json') {
+        expand(mixinLevel: mixinLevel)
     }
 }
 
