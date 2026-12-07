@@ -1,0 +1,17 @@
+// Builds the Cape Bridge for NeoForge and Forge from the same sources as the Fabric/Quilt build
+// one folder up. Run from the repository root:
+//   ./gradlew -p forge clean build -Ptarget=mc12111 -Ploader=neoforge
+//   ./gradlew -p forge clean build -Ptarget=mc1201 -Ploader=forge
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        maven { url = 'https://maven.neoforged.net/releases' }
+    }
+}
+
+plugins {
+    // Lets Gradle download the Java version a Minecraft version's toolchain asks for.
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+rootProject.name = 'fishbattery-cape-bridge'

@@ -297,13 +297,7 @@ public final class FpsRecorder {
   }
 
   private static String modVersion() {
-    try {
-      return net.fabricmc.loader.api.FabricLoader.getInstance()
-          .getModContainer(FishbatteryCapeBridgeMod.MOD_ID)
-          .map(c -> c.getMetadata().getVersion().getFriendlyString())
-          .orElse("");
-    } catch (Throwable t) {
-      return "";
-    }
+    return Platform.modVersion();
   }
+
 }

@@ -3,7 +3,10 @@
 Standalone repo scaffold for the launcher cape bridge mod.
 
 ## Targets
-- Fabric and Quilt
+- Fabric and Quilt (this folder's build)
+- NeoForge 1.20.5 and newer, and Forge 1.17.1 to 1.20.1 (the build in `forge/`, from the same
+  sources). Which versions get a NeoForge or Forge jar is set by `"neoforge"` and `"forge"` in
+  `config/release-matrix.json`; the loader version is the newest for that Minecraft version.
 - Minecraft versions: 26.3 down to 1.16 (matrix in `config/release-matrix.json`); the launcher
   installs the bridge on every Fabric or Quilt version it finds a jar for
 - Any Fabric or Quilt loader version that runs the Minecraft version (the jar asks for no minimum)
@@ -13,6 +16,13 @@ Standalone repo scaffold for the launcher cape bridge mod.
 ./gradlew.bat clean build -Ptarget=mc1211 -Ploader=fabric
 ./gradlew.bat clean build -Ptarget=mc1211 -Ploader=quilt
 ```
+
+NeoForge and Forge:
+```powershell
+./gradlew.bat -p forge clean build -Ptarget=mc12111 -Ploader=neoforge
+./gradlew.bat -p forge clean build -Ptarget=mc1201 -Ploader=forge
+```
+The jar is in `forge/build/dist/`.
 
 ## Build all targets (local)
 ```powershell

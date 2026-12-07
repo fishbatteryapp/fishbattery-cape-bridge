@@ -45,6 +45,16 @@ jobs:
           - { target: mc1171, loader: fabric }
           - { target: mc1165, loader: fabric }
           - { target: mc1165, loader: quilt }
+          # NeoForge (1.20.5 and newer) and Forge (1.17 to 1.20.1), built by forge/.
+          - { target: mc263, loader: neoforge }
+          - { target: mc261, loader: neoforge }
+          - { target: mc12111, loader: neoforge }
+          - { target: mc1211, loader: neoforge }
+          - { target: mc1206, loader: neoforge }
+          - { target: mc1201, loader: forge }
+          - { target: mc1194, loader: forge }
+          - { target: mc1182, loader: forge }
+          - { target: mc1171, loader: forge }
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -59,4 +69,7 @@ jobs:
       - name: Build ${{ matrix.target }} (${{ matrix.loader }})
         run: |
           chmod +x ./gradlew
-          ./gradlew clean build -Ptarget=${{ matrix.target }} -Ploader=${{ matrix.loader }}
+          case "${{ matrix.loader }}" in
+            neoforge|forge) ./gradlew -p forge clean build -Ptarget=${{ matrix.target }} -Ploader=${{ matrix.loader }} ;;
+            *) ./gradlew clean build -Ptarget=${{ matrix.target }} -Ploader=${{ matrix.loader }} ;;
+          esac

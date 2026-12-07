@@ -1,0 +1,196 @@
+plugins {
+    // NeoForge 1.20.5 and newer run with Mojang's names, so ModDevGradle needs no remapping.
+    id 'net.neoforged.moddev' version '2.0.149' apply false
+    // Forge 1.17 to 1.20.1 runs with SRG names; the legacy plugin remaps the jar and the mixins.
+    id 'net.neoforged.moddev.legacyforge' version '2.0.149' apply false
+}
+
+import groovy.json.JsonSlurper
+
+final File repoRoot = file('..')
+final Properties rootProps = new Properties()
+new File(repoRoot, 'gradle.properties').withInputStream { rootProps.load(it) }
+version = rootProps.getProperty('mod_version')
+group = rootProps.getProperty('maven_group')
+final String modId = rootProps.getProperty('mod_id')
+
+final String targetId = String.valueOf(findProperty('target') ?: 'mc12111')
+final String targetLoader = String.valueOf(findProperty('loader') ?: 'neoforge').toLowerCase(Locale.ROOT)
+if (!(targetLoader in ['neoforge', 'forge'])) {
+    throw new GradleException("Invalid -Ploader=${targetLoader}. Expected neoforge or forge.")
+}
+
+final List matrix = (List) new JsonSlurper().parse(new File(repoRoot, 'config/release-matrix.json'))
+final Map target = (Map) matrix.find { String.valueOf(it.id) == targetId }
+if (!target) throw new GradleException("Target ${targetId} not found in config/release-matrix.json")
+final String targetMc = String.valueOf(target.minecraft)
+final String javaLevel = String.valueOf(target.java)
+if (!target[targetLoader]) {
+    throw new GradleException("Minecraft ${targetMc} has no ${targetLoader} build (see \"${targetLoader}\" in config/release-matrix.json)")
+}
+
+// The newest loader build for this Minecraft version, from the loader's Maven metadata.
+List<String> mavenVersions(String url) {
+    final def xml = new groovy.xml.XmlSlurper().parse(url)
+    return xml.versioning.versions.version.collect { it.text() }
+}
+
+String resolveNeoForge(String mc, Object pinned) {
+    final String raw = String.valueOf(pinned ?: '').trim()
+    if (raw && !(raw in ['true', 'latest'])) return raw
+    // 1.21.1 -> 21.1.x, 1.21 -> 21.0.x; 26.1 -> 26.1.0.x, 26.1.2 -> 26.1.2.x
+    final List<String> parts = mc.tokenize('.')
+    final String prefix = parts[0] == '1'
+        ? "${parts[1]}.${parts.size() > 2 ? parts[2] : '0'}."
+        : "${parts[0]}.${parts[1]}.${parts.size() > 2 ? parts[2] : '0'}."
+    final List<String> all = mavenVersions('https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml')
+        .findAll { it.startsWith(prefix) }
+    final List<String> stable = all.findAll { !it.contains('-') }
+    final List<String> pick = stable ?: all
+    if (!pick) throw new GradleException("No NeoForge build for Minecraft ${mc} (looked for ${prefix}*)")
+    return pick.last()
+}
+
+String resolveForge(String mc, Object pinned) {
+    final String raw = String.valueOf(pinned ?: '').trim()
+    if (raw && !(raw in ['true', 'latest'])) return raw.contains('-') ? raw : "${mc}-${raw}"
+    final List<String> all = mavenVersions('https://maven.minecraftforge.net/net/minecraftforge/forge/maven-metadata.xml')
+        .findAll { it.startsWith("${mc}-") && it.tokenize('-').size() == 2 }
+    if (!all) throw new GradleException("No Forge build for Minecraft ${mc}")
+    return all.last()
+}
+
+final String loaderVersion = targetLoader == 'neoforge'
+    ? resolveNeoForge(targetMc, target.neoforge)
+    : resolveForge(targetMc, target.forge)
+final String classifier = "${targetMc}-${targetLoader}"
+
+apply plugin: targetLoader == 'neoforge' ? 'net.neoforged.moddev' : 'net.neoforged.moddev.legacyforge'
+
+base {
+    archivesName = 'fishbattery-cape-bridge'
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.neoforged.net/releases' }
+    maven { url = 'https://maven.minecraftforge.net/' }
+    maven { url = 'https://libraries.minecraft.net/' }
+}
+
+// One source tree for every loader: the shared code from the Fabric build, without its Fabric
+// entry points, plus this loader's entry class.
+sourceSets {
+    main {
+        java {
+            srcDir new File(repoRoot, 'src/main/java')
+            srcDir new File(repoRoot, 'src/client/java')
+            srcDir "src/${targetLoader}/java"
+            exclude 'app/fishbattery/capebridge/FishbatteryCapeBridgeMod.java'
+            exclude 'app/fishbattery/capebridge/FishbatteryCapeBridgeClient.java'
+        }
+        resources {
+            srcDir new File(repoRoot, 'src/client/resources')
+            srcDir new File(repoRoot, 'src/main/resources')
+            srcDir 'src/resources'
+            exclude 'fabric.mod.json', 'quilt.mod.json', 'fishbattery-cape-bridge.mixins.json'
+            exclude targetLoader == 'neoforge' ? 'META-INF/mods.toml' : 'META-INF/neoforge.mods.toml'
+        }
+    }
+}
+
+if (targetLoader == 'neoforge') {
+    neoForge {
+        version = loaderVersion
+        mods {
+            "${modId}" {
+                sourceSet sourceSets.main
+            }
+        }
+    }
+} else {
+    legacyForge {
+        version = loaderVersion
+        mods {
+            "${modId}" {
+                sourceSet sourceSets.main
+            }
+        }
+    }
+    mixin {
+        add sourceSets.main, 'fishbattery-cape-bridge.refmap.json'
+        config 'fishbattery-cape-bridge.client.mixins.json'
+    }
+    dependencies {
+        annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    }
+}
+
+dependencies {
+    compileOnly 'org.jetbrains:annotations:24.1.0'
+}
+
+final String mixinLevel = Integer.parseInt(javaLevel) < 16 ? 'JAVA_8' : (Integer.parseInt(javaLevel) < 17 ? 'JAVA_16' : 'JAVA_17')
+
+processResources {
+    inputs.property 'version', project.version
+    inputs.property 'minecraft', targetMc
+    inputs.property 'mixinLevel', mixinLevel
+    filesMatching(['META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) {
+        expand(version: project.version, minecraft: targetMc, id: modId)
+    }
+    filesMatching('assets/fishbattery_cape_bridge/version.txt') {
+        expand(version: project.version)
+    }
+    filesMatching('*.mixins.json') {
+        expand(mixinLevel: mixinLevel)
+        if (targetLoader == 'forge') {
+            // Forge runs with SRG names; the refmap the mixin processor writes maps them.
+            filter { String line ->
+                line.contains('"package"') ? line + '\n  "refmap": "fishbattery-cape-bridge.refmap.json",' : line
+            }
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = Integer.parseInt(javaLevel)
+    options.encoding = 'UTF-8'
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(Math.max(17, Integer.parseInt(javaLevel)))
+}
+
+jar {
+    archiveClassifier = targetLoader == 'forge' ? "${classifier}-dev" : classifier
+    manifest {
+        attributes(
+            'Implementation-Title': 'Fishbattery Cape Bridge',
+            'Implementation-Version': project.version
+        )
+    }
+    from(new File(repoRoot, 'LICENSE')) {
+        rename { "${it}_fishbattery-cape-bridge" }
+    }
+}
+
+// The jar players install: the remapped one on Forge, the plain one on NeoForge. Copied to
+// build/dist under the name the launcher looks for.
+final String distName = "fishbattery-cape-bridge-${project.version}-${classifier}.jar"
+tasks.register('distJar', Copy) {
+    final String source = targetLoader == 'forge' ? 'reobfJar' : 'jar'
+    dependsOn(source)
+    from(tasks.named(source).map { it.archiveFile })
+    into(layout.buildDirectory.dir('dist'))
+    rename { distName }
+}
+tasks.named('build') {
+    dependsOn('distJar')
+}
+
+tasks.register('printTarget') {
+    doLast {
+        println "Building fishbattery-cape-bridge ${project.version} for MC ${targetMc} (${targetLoader} ${loaderVersion}, Java ${javaLevel})"
+    }
+}
