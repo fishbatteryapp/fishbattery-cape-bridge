@@ -123,6 +123,8 @@ if (targetLoader == 'neoforge') {
     }
     dependencies {
         annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+        // Forge ships Mixin at runtime, but 1.17.1's setup leaves it off the compile classpath.
+        compileOnly 'org.spongepowered:mixin:0.8.5'
     }
 }
 
