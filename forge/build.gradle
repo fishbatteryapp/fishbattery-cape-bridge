@@ -171,6 +171,10 @@ jar {
             'Implementation-Title': 'Fishbattery Cape Bridge',
             'Implementation-Version': project.version
         )
+        if (targetLoader == 'forge') {
+            // Forge finds a mod's mixin configs through this manifest entry.
+            attributes('MixinConfigs': 'fishbattery-cape-bridge.client.mixins.json')
+        }
     }
     from(new File(repoRoot, 'LICENSE')) {
         rename { "${it}_fishbattery-cape-bridge" }
