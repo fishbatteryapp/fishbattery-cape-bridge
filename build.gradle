@@ -183,37 +183,68 @@ publishing {
     }
 }
 
-// The FPS recorder hooks Minecraft#runTick by name (require = 0, so a rename only turns FPS
-// recording off). Fail the build when the method is missing, so a rename is caught here and not
-// by players wondering why the Performance tab stays empty.
-tasks.register('checkFpsHookTarget') {
+// The FPS recorder and the launcher cape hook Minecraft methods by name with require = 0, so a
+// rename only turns the feature off quietly. Fail the build instead, so a rename is caught here
+// and not by players: Minecraft#runTick for FPS, and PlayerInfo#getCapeLocation (1.20, 1.20.1)
+// or PlayerInfo#getSkin (1.20.2 and newer) for the cape.
+byte[] readMinecraftClass(SourceSet sourceSet, String entryName) {
+    for (File f : sourceSet.compileClasspath.files) {
+        if (!f.name.endsWith('.jar') || !f.isFile()) continue
+        final def zip = new java.util.zip.ZipFile(f)
+        try {
+            final def entry = zip.getEntry(entryName)
+            if (entry != null) return zip.getInputStream(entry).bytes
+        } finally {
+            zip.close()
+        }
+    }
+    throw new GradleException("${entryName} not found on the compile classpath")
+}
+
+tasks.register('checkHookTargets') {
     doLast {
         final def sourceSet = sourceSets.findByName('client') ?: sourceSets.main
-        final String entryName = 'net/minecraft/client/Minecraft.class'
-        byte[] bytes = null
-        for (File f : sourceSet.compileClasspath.files) {
-            if (!f.name.endsWith('.jar') || !f.isFile()) continue
-            final def zip = new java.util.zip.ZipFile(f)
-            try {
-                final def entry = zip.getEntry(entryName)
-                if (entry != null) {
-                    bytes = zip.getInputStream(entry).bytes
-                    break
-                }
-            } finally {
-                zip.close()
-            }
+        final String minecraft = new String(readMinecraftClass(sourceSet, 'net/minecraft/client/Minecraft.class'), 'ISO-8859-1')
+        if (!minecraft.contains('runTick')) {
+            throw new GradleException("checkHookTargets: Minecraft ${targetMc} has no Minecraft#runTick; update MinecraftFrameMixin")
         }
-        if (bytes == null) {
-            throw new GradleException("checkFpsHookTarget: ${entryName} not found on the compile classpath")
+        final String playerInfo = new String(readMinecraftClass(sourceSet, 'net/minecraft/client/multiplayer/PlayerInfo.class'), 'ISO-8859-1')
+        final boolean capeLocation = playerInfo.contains('getCapeLocation')
+        if (!capeLocation && !playerInfo.contains('getSkin')) {
+            throw new GradleException("checkHookTargets: Minecraft ${targetMc} PlayerInfo has neither getCapeLocation nor getSkin; update the cape mixins")
         }
-        if (!new String(bytes, 'ISO-8859-1').contains('runTick')) {
-            throw new GradleException("checkFpsHookTarget: Minecraft ${targetMc} has no runTick method; update MinecraftFrameMixin")
-        }
-        println "checkFpsHookTarget: Minecraft ${targetMc} has runTick"
+        println "checkHookTargets: Minecraft ${targetMc} has runTick and PlayerInfo#${capeLocation ? 'getCapeLocation' : 'getSkin'}"
     }
 }
 
 tasks.named('build') {
-    dependsOn('checkFpsHookTarget')
+    dependsOn('checkHookTargets')
+}
+
+// On obfuscated versions the hook names must also be in the refmap, or Mixin can't find the
+// methods in the game. Checks the finished jar.
+if (!unobfuscated) {
+    tasks.register('checkCapeRefmap') {
+        dependsOn('remapJar')
+        doLast {
+            final File jar = tasks.named('remapJar').get().archiveFile.get().asFile
+            final def zip = new java.util.zip.ZipFile(jar)
+            String refmap = ''
+            try {
+                zip.entries().each { e -> if (e.name.endsWith('refmap.json')) refmap += zip.getInputStream(e).getText('UTF-8') }
+            } finally {
+                zip.close()
+            }
+            final def sourceSet = sourceSets.findByName('client') ?: sourceSets.main
+            final String playerInfo = new String(readMinecraftClass(sourceSet, 'net/minecraft/client/multiplayer/PlayerInfo.class'), 'ISO-8859-1')
+            final String hook = playerInfo.contains('getCapeLocation') ? 'getCapeLocation' : 'getSkin'
+            if (!refmap.contains("\"${hook}\"")) {
+                throw new GradleException("checkCapeRefmap: the ${targetMc} jar's refmap has no ${hook}; the cape would not show in-game")
+            }
+            println "checkCapeRefmap: refmap maps PlayerInfo#${hook}"
+        }
+    }
+    tasks.named('build') {
+        dependsOn('checkCapeRefmap')
+    }
 }
