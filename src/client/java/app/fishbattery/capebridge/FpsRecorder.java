@@ -101,7 +101,7 @@ public final class FpsRecorder {
     final Minecraft mc = Minecraft.getInstance();
     if (mc == null) return;
     final Player player = mc.player;
-    final boolean playing = mc.level != null && player != null && mc.screen == null && mc.isWindowActive();
+    final boolean playing = mc.level != null && player != null && !screenOpen(mc) && mc.isWindowActive();
 
     if (player != null) trackActivity(player, now);
     sampleMemory(now);
@@ -115,6 +115,31 @@ public final class FpsRecorder {
     if (now - lastWriteNs >= WRITE_EVERY_NS) {
       lastWriteNs = now;
       writeQuietly();
+    }
+  }
+
+  // Minecraft#screen was renamed in 26.3, so the open-menu field is found by its type instead.
+  private static java.lang.reflect.Field screenField;
+  private static boolean screenFieldResolved;
+
+  private static boolean screenOpen(Minecraft mc) {
+    if (!screenFieldResolved) {
+      screenFieldResolved = true;
+      for (java.lang.reflect.Field f : Minecraft.class.getDeclaredFields()) {
+        if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+        if (!net.minecraft.client.gui.screens.Screen.class.isAssignableFrom(f.getType())) continue;
+        try {
+          f.setAccessible(true);
+          screenField = f;
+        } catch (Throwable ignored) {}
+        break;
+      }
+    }
+    if (screenField == null) return false;
+    try {
+      return screenField.get(mc) != null;
+    } catch (Throwable t) {
+      return false;
     }
   }
 
