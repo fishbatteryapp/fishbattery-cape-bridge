@@ -60,8 +60,9 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          # 17 and 21 for the NeoForge/Forge toolchains (forge/gradle.properties); 25, listed last, runs Gradle.
+          # 16, 17 and 21 for the NeoForge/Forge toolchains (forge/gradle.properties); 25, listed last, runs Gradle.
           java-version: |
+            16
             17
             21
             25
