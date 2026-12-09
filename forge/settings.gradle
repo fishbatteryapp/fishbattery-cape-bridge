@@ -4,7 +4,9 @@
 //   ./gradlew -p forge clean build -Ptarget=mc1201 -Ploader=forge
 pluginManagement {
     repositories {
-        // Central first: the plugin portal's redirects for plugin dependencies (gson) fail now and then.
+        // Central (through the mirror) before the plugin portal: the portal's redirects for plugin dependencies fail now and then.
+        // Google's mirror of Maven Central first: Central answers 429 Too Many Requests when many CI jobs download at once.
+        maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
         mavenCentral()
         gradlePluginPortal()
         maven { url = 'https://maven.neoforged.net/releases' }
