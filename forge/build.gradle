@@ -72,12 +72,13 @@ base {
 }
 
 repositories {
-    // Google's mirror of Maven Central first: Central answers 429 Too Many Requests when many CI jobs download at once.
+    // Google's mirror of Maven Central first, and Central itself last: Central answers 429 Too Many
+    // Requests when many CI jobs download at once.
     maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
-    mavenCentral()
     maven { url = 'https://maven.neoforged.net/releases' }
     maven { url = 'https://maven.minecraftforge.net/' }
     maven { url = 'https://libraries.minecraft.net/' }
+    mavenCentral()
 }
 
 // One source tree for every loader: the shared code from the Fabric build, without its Fabric

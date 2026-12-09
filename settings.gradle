@@ -4,10 +4,12 @@ pluginManagement {
             name = 'Fabric'
             url = 'https://maven.fabricmc.net/'
         }
-        // Google's mirror of Maven Central first: Central answers 429 Too Many Requests when many CI jobs download at once.
+        // Google's mirror of Maven Central before the plugin portal (whose plugin dependencies redirect
+        // to Central) and before Central itself, which answers 429 Too Many Requests when many CI jobs
+        // download at once. Central is last, for anything the mirror doesn't have yet.
         maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
-        mavenCentral()
         gradlePluginPortal()
+        mavenCentral()
     }
 }
 
