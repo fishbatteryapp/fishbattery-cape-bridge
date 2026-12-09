@@ -1,5 +1,5 @@
 plugins {
-    // NeoForge 1.20.5 and newer run with Mojang's names, so ModDevGradle needs no remapping.
+    // NeoForge 1.20.6 and newer run with Mojang's names, so ModDevGradle needs no remapping.
     id 'net.neoforged.moddev' version '2.0.149' apply false
     // Forge 1.17 to 1.20.1 runs with SRG names; the legacy plugin remaps the jar and the mixins.
     id 'net.neoforged.moddev.legacyforge' version '2.0.149' apply false

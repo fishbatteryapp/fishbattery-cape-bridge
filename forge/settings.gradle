@@ -11,9 +11,4 @@ pluginManagement {
     }
 }
 
-plugins {
-    // Lets Gradle download the Java version a Minecraft version's toolchain asks for.
-    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
-}
-
 rootProject.name = 'fishbattery-cape-bridge'
