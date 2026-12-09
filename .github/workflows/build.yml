@@ -67,9 +67,12 @@ jobs:
           java-version: "25"
 
       - name: Build ${{ matrix.target }} (${{ matrix.loader }})
+        # Maven Central answers 429 when many jobs download at once: retry with a longer wait.
+        env:
+          GRADLE_RETRY: "-Dorg.gradle.internal.repository.max.tentatives=8 -Dorg.gradle.internal.repository.initial.backoff=3000"
         run: |
           chmod +x ./gradlew
           case "${{ matrix.loader }}" in
-            neoforge|forge) ./gradlew -p forge clean build -Ptarget=${{ matrix.target }} -Ploader=${{ matrix.loader }} ;;
-            *) ./gradlew clean build -Ptarget=${{ matrix.target }} -Ploader=${{ matrix.loader }} ;;
+            neoforge|forge) ./gradlew -p forge clean build -Ptarget=${{ matrix.target }} -Ploader=${{ matrix.loader }} $GRADLE_RETRY ;;
+            *) ./gradlew clean build -Ptarget=${{ matrix.target }} -Ploader=${{ matrix.loader }} $GRADLE_RETRY ;;
           esac

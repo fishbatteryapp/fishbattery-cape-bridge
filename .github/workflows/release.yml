@@ -46,6 +46,8 @@ jobs:
     needs: prepare-matrix
     strategy:
       fail-fast: false
+      # Over 100 jobs; running them all at once gets Maven Central to answer 429 Too Many Requests.
+      max-parallel: 16
       matrix: ${{ fromJson(needs.prepare-matrix.outputs.matrix) }}
 
     runs-on: ubuntu-latest
@@ -61,13 +63,16 @@ jobs:
           java-version: "25"
 
       - name: Build
+        # Maven Central answers 429 when many jobs download at once: retry with a longer wait.
+        env:
+          GRADLE_RETRY: "-Dorg.gradle.internal.repository.max.tentatives=8 -Dorg.gradle.internal.repository.initial.backoff=3000"
         run: |
           chmod +x ./gradlew
           case "${{ matrix.loader }}" in
             neoforge|forge)
-              ./gradlew -p forge clean build -Ptarget=${{ matrix.target }} -Ploader=${{ matrix.loader }}
+              ./gradlew -p forge clean build -Ptarget=${{ matrix.target }} -Ploader=${{ matrix.loader }} $GRADLE_RETRY
               mkdir -p build/libs && cp forge/build/dist/*.jar build/libs/ ;;
-            *) ./gradlew clean build -Ptarget=${{ matrix.target }} -Ploader=${{ matrix.loader }} ;;
+            *) ./gradlew clean build -Ptarget=${{ matrix.target }} -Ploader=${{ matrix.loader }} $GRADLE_RETRY ;;
           esac
 
       - name: Upload jar
