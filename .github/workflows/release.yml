@@ -2,6 +2,11 @@ name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the release (untick to only build and check every jar)"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -147,7 +152,11 @@ jobs:
             sys.exit("Not publishing: jars the launcher needs failed to build: " + ", ".join(launcher_missing))
           if not built:
             sys.exit("No jars were built")
-          notes = [f"Fishbattery Cape Bridge {version}: {len(built)} jars (Fabric, Quilt, NeoForge and Forge)."]
+          notes = []
+          written = Path("release-notes") / f"{version}.md"
+          if written.is_file():
+            notes += [written.read_text(encoding="utf-8").strip(), ""]
+          notes.append(f"{len(built)} jars (Fabric, Quilt, NeoForge and Forge). The Fishbattery Launcher installs the right one for each instance.")
           if missing:
             notes.append("")
             notes.append("Not built this time: " + ", ".join(missing) + ".")
@@ -156,6 +165,7 @@ jobs:
           PY
 
       - name: Create GitHub release
+        if: ${{ inputs.publish }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.notes.outputs.tag }}
