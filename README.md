@@ -4,7 +4,7 @@ Standalone repo scaffold for the launcher cape bridge mod.
 
 ## Targets
 - Fabric and Quilt (this folder's build)
-- NeoForge 1.20.5 and newer, and Forge 1.17.1 to 1.20.1 (the build in `forge/`, from the same
+- NeoForge 1.20.6 and newer, and Forge 1.17.1 to 1.20.1 (the build in `forge/`, from the same
   sources). Which versions get a NeoForge or Forge jar is set by `"neoforge"` and `"forge"` in
   `config/release-matrix.json`; the loader version is the newest for that Minecraft version.
 - Minecraft versions: 26.3 down to 1.16 (matrix in `config/release-matrix.json`); the launcher

@@ -2,6 +2,11 @@ name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the release (untick to only build and check every jar)"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -41,6 +46,8 @@ jobs:
     needs: prepare-matrix
     strategy:
       fail-fast: false
+      # Over 100 jobs; running them all at once gets Maven Central to answer 429 Too Many Requests.
+      max-parallel: 16
       matrix: ${{ fromJson(needs.prepare-matrix.outputs.matrix) }}
 
     runs-on: ubuntu-latest
@@ -53,16 +60,24 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "25"
+          # 16, 17 and 21 for the NeoForge/Forge toolchains (forge/gradle.properties); 25, listed last, runs Gradle.
+          java-version: |
+            16
+            17
+            21
+            25
 
       - name: Build
+        # Maven Central answers 429 when many jobs download at once: retry with a longer wait.
+        env:
+          GRADLE_RETRY: "-Dorg.gradle.internal.repository.max.tentatives=8 -Dorg.gradle.internal.repository.initial.backoff=3000"
         run: |
           chmod +x ./gradlew
           case "${{ matrix.loader }}" in
             neoforge|forge)
-              ./gradlew -p forge clean build -Ptarget=${{ matrix.target }} -Ploader=${{ matrix.loader }}
+              ./gradlew -p forge clean build -Ptarget=${{ matrix.target }} -Ploader=${{ matrix.loader }} $GRADLE_RETRY
               mkdir -p build/libs && cp forge/build/dist/*.jar build/libs/ ;;
-            *) ./gradlew clean build -Ptarget=${{ matrix.target }} -Ploader=${{ matrix.loader }} ;;
+            *) ./gradlew clean build -Ptarget=${{ matrix.target }} -Ploader=${{ matrix.loader }} $GRADLE_RETRY ;;
           esac
 
       - name: Upload jar
@@ -147,7 +162,11 @@ jobs:
             sys.exit("Not publishing: jars the launcher needs failed to build: " + ", ".join(launcher_missing))
           if not built:
             sys.exit("No jars were built")
-          notes = [f"Fishbattery Cape Bridge {version}: {len(built)} jars (Fabric, Quilt, NeoForge and Forge)."]
+          notes = []
+          written = Path("release-notes") / f"{version}.md"
+          if written.is_file():
+            notes += [written.read_text(encoding="utf-8").strip(), ""]
+          notes.append(f"{len(built)} jars (Fabric, Quilt, NeoForge and Forge). The Fishbattery Launcher installs the right one for each instance.")
           if missing:
             notes.append("")
             notes.append("Not built this time: " + ", ".join(missing) + ".")
@@ -156,6 +175,7 @@ jobs:
           PY
 
       - name: Create GitHub release
+        if: ${{ inputs.publish }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.notes.outputs.tag }}

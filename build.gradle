@@ -12,9 +12,20 @@ version = project.mod_version
 group = project.maven_group
 
 repositories {
-    mavenCentral()
+    // Google's mirror of Maven Central instead of Central, which answers 429 Too Many Requests when
+    // many CI jobs download at once.
+    maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
     maven { url = 'https://maven.fabricmc.net/' }
     maven { url = 'https://maven.quiltmc.org/repository/release/' }
+}
+
+// Minecraft itself (net.minecraft) is made locally by Loom or ModDevGradle; Maven Central and its mirror
+// are never asked for it, so Central answering 429 Too Many Requests can't fail that lookup.
+repositories.withType(MavenArtifactRepository).configureEach { repo ->
+    String u = String.valueOf(repo.url)
+    if (repo.name == 'MavenRepo' || u.startsWith('https://repo.maven.apache.org/') || u.startsWith('https://maven-central.storage-download.googleapis.com/')) {
+        repo.content { excludeGroupAndSubgroups 'net.minecraft' }
+    }
 }
 
 final String targetId = String.valueOf(findProperty('target') ?: 'mc1211')

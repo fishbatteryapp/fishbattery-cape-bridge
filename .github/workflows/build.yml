@@ -45,7 +45,7 @@ jobs:
           - { target: mc1171, loader: fabric }
           - { target: mc1165, loader: fabric }
           - { target: mc1165, loader: quilt }
-          # NeoForge (1.20.5 and newer) and Forge (1.17 to 1.20.1), built by forge/.
+          # NeoForge (1.20.6 and newer) and Forge (1.17 to 1.20.1), built by forge/.
           - { target: mc263, loader: neoforge }
           - { target: mc261, loader: neoforge }
           - { target: mc12111, loader: neoforge }
@@ -64,12 +64,20 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "25"
+          # 16, 17 and 21 for the NeoForge/Forge toolchains (forge/gradle.properties); 25, listed last, runs Gradle.
+          java-version: |
+            16
+            17
+            21
+            25
 
       - name: Build ${{ matrix.target }} (${{ matrix.loader }})
+        # Maven Central answers 429 when many jobs download at once: retry with a longer wait.
+        env:
+          GRADLE_RETRY: "-Dorg.gradle.internal.repository.max.tentatives=8 -Dorg.gradle.internal.repository.initial.backoff=3000"
         run: |
           chmod +x ./gradlew
           case "${{ matrix.loader }}" in
-            neoforge|forge) ./gradlew -p forge clean build -Ptarget=${{ matrix.target }} -Ploader=${{ matrix.loader }} ;;
-            *) ./gradlew clean build -Ptarget=${{ matrix.target }} -Ploader=${{ matrix.loader }} ;;
+            neoforge|forge) ./gradlew -p forge clean build -Ptarget=${{ matrix.target }} -Ploader=${{ matrix.loader }} $GRADLE_RETRY ;;
+            *) ./gradlew clean build -Ptarget=${{ matrix.target }} -Ploader=${{ matrix.loader }} $GRADLE_RETRY ;;
           esac

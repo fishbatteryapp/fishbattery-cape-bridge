@@ -1,5 +1,5 @@
 plugins {
-    // NeoForge 1.20.5 and newer run with Mojang's names, so ModDevGradle needs no remapping.
+    // NeoForge 1.20.6 and newer run with Mojang's names, so ModDevGradle needs no remapping.
     id 'net.neoforged.moddev' version '2.0.149' apply false
     // Forge 1.17 to 1.20.1 runs with SRG names; the legacy plugin remaps the jar and the mixins.
     id 'net.neoforged.moddev.legacyforge' version '2.0.149' apply false
@@ -72,10 +72,21 @@ base {
 }
 
 repositories {
-    mavenCentral()
+    // Google's mirror of Maven Central instead of Central, which answers 429 Too Many Requests when
+    // many CI jobs download at once.
+    maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
     maven { url = 'https://maven.neoforged.net/releases' }
     maven { url = 'https://maven.minecraftforge.net/' }
     maven { url = 'https://libraries.minecraft.net/' }
+}
+
+// Minecraft itself (net.minecraft) is made locally by Loom or ModDevGradle; Maven Central and its mirror
+// are never asked for it, so Central answering 429 Too Many Requests can't fail that lookup.
+repositories.withType(MavenArtifactRepository).configureEach { repo ->
+    String u = String.valueOf(repo.url)
+    if (repo.name == 'MavenRepo' || u.startsWith('https://repo.maven.apache.org/') || u.startsWith('https://maven-central.storage-download.googleapis.com/')) {
+        repo.content { excludeGroupAndSubgroups 'net.minecraft' }
+    }
 }
 
 // One source tree for every loader: the shared code from the Fabric build, without its Fabric

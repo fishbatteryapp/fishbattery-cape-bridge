@@ -4,16 +4,19 @@
 //   ./gradlew -p forge clean build -Ptarget=mc1201 -Ploader=forge
 pluginManagement {
     repositories {
-        // Central first: the plugin portal's redirects for plugin dependencies (gson) fail now and then.
-        mavenCentral()
+        // ModDevGradle and the rest of net.neoforged only from NeoForged's Maven, so a busy repository
+        // further down can't fail the lookup.
+        exclusiveContent {
+            forRepository { maven { url = 'https://maven.neoforged.net/releases' } }
+            filter { includeGroupAndSubgroups 'net.neoforged' }
+        }
+        // Google's mirror of Maven Central before the plugin portal (whose plugin dependencies redirect
+        // to Central) and before Central itself, which answers 429 Too Many Requests when many CI jobs
+        // download at once. Central is last, for anything the mirror doesn't have yet.
+        maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
         gradlePluginPortal()
-        maven { url = 'https://maven.neoforged.net/releases' }
+        mavenCentral()
     }
-}
-
-plugins {
-    // Lets Gradle download the Java version a Minecraft version's toolchain asks for.
-    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
 
 rootProject.name = 'fishbattery-cape-bridge'
